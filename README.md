@@ -96,10 +96,7 @@ Rather than building just a basic chatbot, the goal is to understand how modern 
                 |
                 v
         RESPONSE TO USER
-```
 
-v
-```
 
 *The structure may evolve as the application grows.*
 
