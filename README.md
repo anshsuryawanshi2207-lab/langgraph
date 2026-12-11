@@ -96,9 +96,7 @@ Rather than building just a basic chatbot, the goal is to understand how modern 
                 |
                 v
         RESPONSE TO USER
-
-
-*The structure may evolve as the application grows.*
+```
 
 ## 🚀 What I'm Learning
 
