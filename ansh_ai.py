@@ -1,6 +1,5 @@
-
 import streamlit as st
-from langgraph_backend import chatbot
+from langgraph_database_backend import chatbot, retrieve_all_threads
 from langchain_core.messages import HumanMessage, AIMessage
 import uuid
 import textwrap
@@ -25,6 +24,11 @@ st.set_page_config(
 st.markdown("""
 <style>
 
+/* Transparent top header bar */
+header[data-testid="stHeader"] {
+    background: transparent;
+}
+
 /* Main application */
 .stApp {
     background-color: #0e1117;
@@ -33,9 +37,10 @@ st.markdown("""
 
 /* Main container */
 .block-container {
-    padding-top: 1.5rem !important;
+    padding-top: 4rem !important;
     padding-bottom: 5rem;
     max-width: 1050px;
+    margin: 0 auto;
 }
 
 /* Sidebar */
@@ -84,27 +89,30 @@ st.markdown("""
     font-weight: 750;
     color: #f8fafc;
     margin-bottom: 5px;
+    text-align: center;
 }
 
 .main-subheading {
     color: #929bad;
     font-size: 14px;
     margin-bottom: 25px;
+    text-align: center;
 }
 
 /* Welcome screen */
 .welcome-container {
     width: 100%;
-    display: block;
-    text-align: left !important;
-    padding: 20px 10px;
-    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 60px 10px;
 }
 
 .welcome-icon {
-    font-size: 40px;
+    font-size: 48px;
     margin-bottom: 12px;
-    text-align: left;
 }
 
 .welcome-title {
@@ -112,14 +120,12 @@ st.markdown("""
     font-size: 29px;
     font-weight: 750;
     margin-bottom: 8px;
-    text-align: left;
 }
 
 .welcome-description {
     color: #9ca3af;
     font-size: 15px;
     margin-top: 10px;
-    text-align: left;
 }
 
 /* Chat messages */
@@ -173,33 +179,25 @@ def generate_thread_id():
 
 
 def generate_chat_title(user_input):
-
     title = user_input.strip().split('\n')[0]
-
     if len(title) > 35:
         title = title[:35].rsplit(' ', 1)[0] + "..."
-
     return title
 
 
 def add_thread(thread_id):
-
     if thread_id not in st.session_state['chat_threads']:
         st.session_state['chat_threads'][thread_id] = "New Chat"
 
 
 def reset_chat():
-
     thread_id = generate_thread_id()
-
     st.session_state['thread_id'] = thread_id
     st.session_state['message_history'] = []
-
     add_thread(thread_id)
 
 
 def load_conversation(thread_id):
-
     state = chatbot.get_state(
         config={
             'configurable': {
@@ -207,7 +205,6 @@ def load_conversation(thread_id):
             }
         }
     )
-
     return state.values.get('messages', [])
 
 
@@ -221,17 +218,19 @@ if 'message_history' not in st.session_state:
 if 'thread_id' not in st.session_state:
     st.session_state['thread_id'] = generate_thread_id()
 
+# Initialize chat threads
 if 'chat_threads' not in st.session_state:
-    st.session_state['chat_threads'] = {}
-
-# Handle old list-based chat_threads
-elif isinstance(st.session_state['chat_threads'], list):
-
-    old_threads = st.session_state['chat_threads']
-
+    threads = retrieve_all_threads()
     st.session_state['chat_threads'] = {
         thread_id: "New Chat"
-        for thread_id in old_threads
+        for thread_id in threads
+    }
+
+# Handle existing list-based session state
+if isinstance(st.session_state['chat_threads'], list):
+    st.session_state['chat_threads'] = {
+        thread_id: "New Chat"
+        for thread_id in st.session_state['chat_threads']
     }
 
 # Register current conversation
@@ -243,7 +242,6 @@ add_thread(st.session_state['thread_id'])
 # ==========================================
 
 with st.sidebar:
-
     st.markdown("""
 <div class="sidebar-title">✦ Ansh AI</div>
 <div class="sidebar-subtitle">
@@ -252,11 +250,7 @@ Your personal AI workspace
 """, unsafe_allow_html=True)
 
     # New conversation button
-    if st.button(
-        "＋ New Conversation",
-        use_container_width=True
-    ):
-
+    if st.button("＋ New Conversation", use_container_width=True):
         reset_chat()
         st.rerun()
 
@@ -265,42 +259,22 @@ Your personal AI workspace
     st.markdown("### Your Conversations")
 
     # Display chat history
-    for thread_id, chat_title in reversed(
-        list(st.session_state['chat_threads'].items())
-    ):
+    for thread_id, chat_title in reversed(list(st.session_state['chat_threads'].items())):
+        active = (thread_id == st.session_state['thread_id'])
+        button_title = f"●  {chat_title}" if active else f"   {chat_title}"
 
-        active = (
-            thread_id == st.session_state['thread_id']
-        )
-
-        button_title = (
-            f"●  {chat_title}"
-            if active
-            else f"   {chat_title}"
-        )
-
-        if st.button(
-            button_title,
-            key=f"chat_{thread_id}",
-            use_container_width=True
-        ):
-
+        if st.button(button_title, key=f"chat_{thread_id}", use_container_width=True):
             st.session_state['thread_id'] = thread_id
 
             try:
-
                 messages = load_conversation(thread_id)
-
                 temp_messages = []
 
                 for msg in messages:
-
                     if isinstance(msg, HumanMessage):
                         role = 'user'
-
                     elif isinstance(msg, AIMessage):
                         role = 'assistant'
-
                     else:
                         continue
 
@@ -312,7 +286,6 @@ Your personal AI workspace
                 st.session_state['message_history'] = temp_messages
 
             except Exception as e:
-
                 st.error(f"Unable to load conversation: {e}")
 
             st.rerun()
@@ -347,7 +320,6 @@ st.markdown(
 # ==========================================
 
 if len(st.session_state['message_history']) == 0:
-
     welcome_html = """
 <div class="welcome-container">
     <div class="welcome-icon">🤖</div>
@@ -355,16 +327,11 @@ if len(st.session_state['message_history']) == 0:
         What can I help you with?
     </div>
     <div class="welcome-description">
-        Ask questions, explore ideas, or start
-        a new conversation.
+        Ask questions, explore ideas, or start a new conversation.
     </div>
 </div>
 """
-
-    st.markdown(
-        textwrap.dedent(welcome_html),
-        unsafe_allow_html=True
-    )
+    st.markdown(textwrap.dedent(welcome_html), unsafe_allow_html=True)
 
 
 # ==========================================
@@ -372,18 +339,8 @@ if len(st.session_state['message_history']) == 0:
 # ==========================================
 
 for message in st.session_state['message_history']:
-
-    avatar = (
-        "🧑‍💻"
-        if message['role'] == 'user'
-        else "🤖"
-    )
-
-    with st.chat_message(
-        message['role'],
-        avatar=avatar
-    ):
-
+    avatar = "🧑‍💻" if message['role'] == 'user' else "🤖"
+    with st.chat_message(message['role'], avatar=avatar):
         st.markdown(message['content'])
 
 
@@ -393,17 +350,11 @@ for message in st.session_state['message_history']:
 
 user_input = st.chat_input("Message Ansh AI...")
 
-
 if user_input:
-
     # Generate title from first user message
     if len(st.session_state['message_history']) == 0:
-
         thread_id = st.session_state['thread_id']
-
-        st.session_state['chat_threads'][thread_id] = (
-            generate_chat_title(user_input)
-        )
+        st.session_state['chat_threads'][thread_id] = generate_chat_title(user_input)
 
     # Save user message
     st.session_state['message_history'].append({
@@ -423,26 +374,15 @@ if user_input:
 
     # Generate assistant response
     try:
-
         with st.chat_message('assistant', avatar="🤖"):
-
             ai_message = st.write_stream(
-
                 chunk.content
-
                 for chunk, metadata in chatbot.stream(
-                    {
-                        'messages': [
-                            HumanMessage(content=user_input)
-                        ]
-                    },
+                    {'messages': [HumanMessage(content=user_input)]},
                     config=CONFIG,
                     stream_mode='messages'
                 )
-
-                if isinstance(chunk.content, str)
-                and chunk.content
-
+                if isinstance(chunk.content, str) and chunk.content
             )
 
         # Save assistant response
@@ -452,7 +392,6 @@ if user_input:
         })
 
     except Exception as e:
-
         st.error(f"Something went wrong: {e}")
 
     # Refresh sidebar and chat
