@@ -40,4 +40,69 @@ def retrieve_all_threads():
         all_threads.add(checkpoint.config['configurable']['thread_id'])
 
     return list(all_threads)
+# ==========================================
+# 8. LOAD A PARTICULAR CONVERSATION
+# ==========================================
+
+def retrieve_conversation(thread_id: str):
+
+    config = {
+        "configurable": {
+            "thread_id": thread_id
+        }
+    }
+
+    state = chatbot.get_state(config)
+
+    if state and state.values:
+
+        return state.values.get("messages", [])
+
+    return []
+
+
+# ==========================================
+# 9. DELETE A PARTICULAR CONVERSATION
+# ==========================================
+
+def delete_thread(thread_id: str):
+
+    with conn:
+
+        conn.execute(
+            "DELETE FROM checkpoints WHERE thread_id = ?",
+            (thread_id,)
+        )
+
+        conn.execute(
+            "DELETE FROM writes WHERE thread_id = ?",
+            (thread_id,)
+        )
+
+
+# ==========================================
+# 10. DELETE ALL CONVERSATIONS
+# ==========================================
+
+def delete_all_threads():
+
+    with conn:
+
+        conn.execute(
+            "DELETE FROM checkpoints"
+        )
+
+        conn.execute(
+            "DELETE FROM writes"
+        )
+
+
+# ==========================================
+# 11. CLOSE DATABASE CONNECTION
+# ==========================================
+
+def close_connection():
+
+    conn.close()
+
 
