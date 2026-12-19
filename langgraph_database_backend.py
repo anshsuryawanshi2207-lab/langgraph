@@ -5,6 +5,15 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph.message import add_messages
 from langchain_core.messages import BaseMessage
 import sqlite3
+from dotenv import load_dotenv
+
+load_dotenv()
+
+import os
+
+print("Tracing:", os.getenv("LANGSMITH_TRACING"))
+print("API Key Loaded:", bool(os.getenv("LANGSMITH_API_KEY")))
+print("Project:", os.getenv("LANGSMITH_PROJECT"))
 
 
 llm = ChatOllama(
